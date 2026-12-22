@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Seaport Management System</title>
+<meta name="claude:search" content="Seaport management demo app. Add ships (cargo, passenger, oil tanker), assign them to berths by capacity, track cargo, employees and payments with fees calculated like the C++ project. Navy and teal dashboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f0e5db;--card:#fbf6f1;--ink:#2b2718;--navy:#474329;--teal:#fc75b4;--line:#d9cbbb;--gold:#474329;--muted:#6f6a52}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1f1d12;--card:#2e2a19;--ink:#f0e5db;--navy:#474329;--line:#4a4530;--muted:#b9b095}}
+:root[data-theme="dark"]{--bg:#1f1d12;--card:#2e2a19;--ink:#f0e5db;--navy:#474329;--line:#4a4530;--muted:#b9b095}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Calibri,Segoe UI,Arial,sans-serif}
+header{background:var(--navy);color:#fff;padding:16px 20px;border-bottom:4px solid var(--teal)}
+header h1{margin:0;font-size:22px}header p{margin:2px 0 0;color:#e9e2cf;font-size:13px}
+nav{display:flex;gap:6px;padding:12px 16px;overflow-x:auto}
+nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit;white-space:nowrap}
+nav button.on{background:var(--teal);color:#2b2718;border-color:var(--teal);font-weight:bold}
+main{padding:0 16px 24px;max-width:1000px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:16px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th{background:var(--navy);color:#fff;text-align:left;padding:8px;font-size:13px}
+td{padding:8px;border-bottom:1px solid var(--line);font-size:14px}
+form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
+input,select{padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;width:130px}
+.btn{background:var(--teal);color:#2b2718;font-weight:bold;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;font:inherit}
+.btn.g{background:var(--gold);color:#fff}.btn.r{background:#c0392b}
+.tag{padding:2px 8px;border-radius:10px;font-size:12px;background:var(--bg);border:1px solid var(--line)}
+.ok{background:#d6f3ee;color:#0a6b63}.wait{background:#fbd9ea;color:#6b2a4a}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--teal);border-radius:8px;padding:10px}
+.stat b{display:block;font-size:22px}.stat span{font-size:12px;color:var(--muted)}
+#msg{min-height:22px;padding:0 16px;max-width:1000px;margin:auto;font-size:14px;color:var(--navy);font-weight:bold}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
+</style></head><body>
+<header><h1>Seaport Management System</h1><p>Group 45 · Demo application with sample data</p></header>
+<nav id="nav"></nav><div id="msg"></div><main id="app"></main>
+<footer>Fees follow the C++ project: cargo = weight×500 + containers×1000, passenger = passengers×1000, oil = capacity×1200</footer>
+<script>
+const f=n=>Number(n).toLocaleString('en-US');
+let ships=[
+{id:101,name:'Nile Star',type:'Cargo',country:'Egypt',cap:50000,arr:'08:00',dep:'20:00',crew:25,a:1200,b:80,status:'Waiting',berth:null},
+{id:102,name:'Red Sea Queen',type:'Passenger',country:'Italy',cap:20000,arr:'09:30',dep:'18:00',crew:120,a:1500,status:'Waiting',berth:null},
+{id:103,name:'Suez Pearl',type:'Oil',country:'Greece',cap:90000,arr:'10:00',dep:'22:00',crew:30,a:3000,oil:'Crude',status:'Waiting',berth:null},
+{id:104,name:'Delta Express',type:'Cargo',country:'Turkey',cap:70000,arr:'11:00',dep:'23:00',crew:28,a:900,b:60,status:'Waiting',berth:null}];
+let berths=[{id:1,cap:60000,ship:null},{id:2,cap:30000,ship:null},{id:3,cap:100000,ship:null}];
+let cargos=[{id:1,ship:101,name:'Cotton',type:'Textile',status:'Loaded',w:400},{id:2,ship:101,name:'Rice',type:'Food',status:'Stored',w:800},{id:3,ship:104,name:'Steel',type:'Metal',status:'Loaded',w:900}];
+let pays=[],emps=[
+{n:'Mona',role:'Manager',age:40,sal:15000,dep:'Admin',x:'Team 12 · bonus 10%'},
+{n:'Hassan',role:'Dock Worker',age:30,sal:6000,dep:'Dock',x:'150 containers · 5 per container'},
+{n:'Omar',role:'Security Officer',age:35,sal:7000,dep:'Security',x:'Night shift · 8 overtime h'}];
+const fees=s=>s.type=='Cargo'?s.a*500+s.b*1000:s.type=='Passenger'?s.a*1000:s.a*1200;
+const sh=id=>ships.find(s=>s.id==id);
+const say=t=>{document.getElementById('msg').textContent=t;setTimeout(()=>{if(document.getElementById('msg').textContent==t)document.getElementById('msg').textContent=''},4000)};
+let tab='Ships';const tabs=['Ships','Port','Cargo','Fees','Employees','Payments'];
+document.getElementById('nav').innerHTML=tabs.map(t=>`<button data-t="${t}">${t}</button>`).join('');
+document.getElementById('nav').onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;render()}};
+const inp=(id,l,t='text',v='')=>`<label>${l}<input id="${id}" type="${t}" value="${v}"></label>`;
+const val=id=>document.getElementById(id).value;
+function render(){
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
+ const a=document.getElementById('app');
+ const docked=ships.filter(s=>s.berth).length;
+ let h=`<div class="stats"><div class="stat"><b>${ships.length}</b><span>Ships registered</span></div><div class="stat"><b>${docked}</b><span>Ships in port now</span></div><div class="stat"><b>${berths.filter(b=>!b.ship).length}/${berths.length}</b><span>Berths free</span></div><div class="stat"><b>${f(pays.reduce((t,p)=>t+p.amount,0))}</b><span>Payments (EGP)</span></div></div>`;
+ if(tab=='Ships'){
+  h+=`<div class="card"><h3>Add ship</h3><form onsubmit="addShip();return false">
+  <label>Type<select id="st" onchange="">${['Cargo','Passenger','Oil'].map(t=>`<option>${t}</option>`)}</select></label>
+  ${inp('si','ID','number')}${inp('sn','Name')}${inp('sc','Country')}${inp('scap','Capacity','number')}${inp('sar','Arrival','text','08:00')}${inp('sd','Departure','text','20:00')}${inp('scr','Crew','number')}
+  ${inp('sa','Weight / Passengers / Oil','number')}${inp('sb','Containers (cargo)','number','0')}<button class="btn">Add</button></form></div>
+  <div class="card"><h3>Ships</h3><div class="tw"><table><tr><th>ID</th><th>Name</th><th>Type</th><th>Country</th><th>Capacity</th><th>Status</th><th>Fees (EGP)</th></tr>${ships.map(s=>`<tr><td>${s.id}</td><td>${s.name}</td><td>${s.type}</td><td>${s.country}</td><td>${f(s.cap)}</td><td><span class="tag ${s.berth?'ok':'wait'}">${s.status}</span></td><td>${f(fees(s))}</td></tr>`).join('')}</table></div></div>`;
+ }
+ if(tab=='Port'){
+  h+=`<div class="card"><h3>Add berth</h3><form onsubmit="addBerth();return false">${inp('bi','Berth ID','number')}${inp('bc','Max capacity','number')}<button class="btn">Add</button></form></div>
+  <div class="card"><h3>Assign ship to berth</h3><form onsubmit="assign();return false"><label>Berth<select id="ab">${berths.filter(b=>!b.ship).map(b=>`<option value="${b.id}">Berth ${b.id} (max ${f(b.cap)})</option>`)}</select></label>
+  <label>Ship<select id="as">${ships.filter(s=>!s.berth).map(s=>`<option value="${s.id}">${s.id} · ${s.name} (${f(s.cap)})</option>`)}</select></label><button class="btn">Assign</button></form></div>
+  <div class="card"><h3>Berths</h3><div class="tw"><table><tr><th>Berth</th><th>Max capacity</th><th>Status</th><th>Ship</th><th></th></tr>${berths.map(b=>`<tr><td>${b.id}</td><td>${f(b.cap)}</td><td><span class="tag ${b.ship?'wait':'ok'}">${b.ship?'Occupied':'Available'}</span></td><td>${b.ship?sh(b.ship).name:'-'}</td><td>${b.ship?`<button class="btn r" onclick="release(${b.id})">Release</button>`:''}</td></tr>`).join('')}</table></div></div>`;
+ }
+ if(tab=='Cargo'){
+  h+=`<div class="card"><h3>Add cargo</h3><form onsubmit="addCargo();return false">${inp('ci','Cargo ID','number')}${inp('cs','Ship ID','number')}${inp('cn','Name')}${inp('ct','Type')}${inp('cst','Status','text','Loaded')}${inp('cw','Weight','number')}<button class="btn">Add</button></form></div>
+  <div class="card"><h3>Cargo</h3><div class="tw"><table><tr><th>ID</th><th>Ship</th><th>Name</th><th>Type</th><th>Status</th><th>Weight</th></tr>${cargos.map(c=>`<tr><td>${c.id}</td><td>${c.ship} ${sh(c.ship)?'· '+sh(c.ship).name:''}</td><td>${c.name}</td><td>${c.type}</td><td>${c.status}</td><td>${f(c.w)}</td></tr>`).join('')}</table></div></div>`;
+ }
+ if(tab=='Fees'){
+  h+=`<div class="card"><h3>Storage fees (rate 2000 per ton per day)</h3><form onsubmit="stor();return false">${inp('fw','Weight','number','50')}${inp('fd','Days','number','3')}<button class="btn">Calculate</button></form><p id="fo"></p></div>
+  <div class="card"><h3>Service fee</h3><form onsubmit="serv();return false">${inp('sf','Service fee','number','5000')}<button class="btn g">Show</button></form><p id="so"></p></div>`;
+ }
+ if(tab=='Employees'){
+  h+=`<div class="card"><h3>Add employee</h3><form onsubmit="addEmp();return false"><label>Role<select id="er"><option>Manager</option><option>Dock Worker</option><option>Security Officer</option></select></label>${inp('en','Name')}${inp('ea','Age','number')}${inp('es','Salary','number')}${inp('ed','Department')}${inp('ex','Role details')}<button class="btn">Add</button></form></div>
+  <div class="card"><h3>Employees</h3><div class="tw"><table><tr><th>Name</th><th>Role</th><th>Age</th><th>Salary</th><th>Dept</th><th>Details</th></tr>${emps.map(e=>`<tr><td>${e.n}</td><td>${e.role}</td><td>${e.age}</td><td>${f(e.sal)}</td><td>${e.dep}</td><td>${e.x}</td></tr>`).join('')}</table></div></div>`;
+ }
+ if(tab=='Payments'){
+  h+=`<div class="card"><h3>Create payment</h3><form onsubmit="pay();return false">${inp('pi','Payment ID','number')}<label>Ship<select id="ps">${ships.map(s=>`<option value="${s.id}">${s.id} · ${s.name}</option>`)}</select></label>${inp('pd','Date','date','2026-12-14')}<button class="btn">Create</button></form></div>
+  <div class="card"><h3>Payments</h3><div class="tw"><table><tr><th>ID</th><th>Ship</th><th>Date</th><th>Amount (EGP)</th><th>Status</th><th></th></tr>${pays.map((p,i)=>`<tr><td>${p.id}</td><td>${sh(p.ship).name}</td><td>${p.date}</td><td>${f(p.amount)}</td><td><span class="tag ${p.status=='Paid'?'ok':'wait'}">${p.status}</span></td><td>${p.status=='Paid'?`<button class="btn g" onclick="receipt(${i})">Receipt</button>`:`<button class="btn" onclick="markPaid(${i})">Mark paid</button>`}</td></tr>`).join('')||'<tr><td colspan="6">No payments yet.</td></tr>'}</table></div><pre id="rc"></pre></div>`;
+ }
+ a.innerHTML=h;
+}
+function addShip(){const t=val('st'),id=+val('si');if(ships.some(s=>s.id==id))return say('Ship ID already exists');
+ const s={id,name:val('sn'),type:t,country:val('sc'),cap:+val('scap'),arr:val('sar'),dep:val('sd'),crew:+val('scr'),a:+val('sa'),b:+val('sb'),oil:'',status:'Waiting',berth:null};
+ if(!s.name||!id)return say('Enter ID and name');ships.push(s);say('Ship added');render()}
+function addBerth(){const id=+val('bi');if(berths.some(b=>b.id==id))return say('Berth ID already exists!');berths.push({id,cap:+val('bc'),ship:null});say('Berth added successfully!');render()}
+function assign(){const b=berths.find(x=>x.id==val('ab')),s=sh(val('as'));if(!b||!s)return say('Nothing to assign');
+ if(s.cap>b.cap)return say('Ship exceeds berth capacity!');b.ship=s.id;s.berth=b.id;s.status='Docked';say('Ship assigned successfully!');render()}
+function release(id){const b=berths.find(x=>x.id==id),s=sh(b.ship);s.berth=null;s.status='Departed';b.ship=null;say('Berth released successfully!');render()}
+function addCargo(){const id=+val('ci');if(cargos.some(c=>c.id==id))return say('Cargo ID already exists');if(!sh(val('cs')))return say('Ship not found');cargos.push({id,ship:+val('cs'),name:val('cn'),type:val('ct'),status:val('cst'),w:+val('cw')});say('Cargo added');render()}
+function stor(){document.getElementById('fo').textContent='Storage Fees = '+f(val('fw')*2000*val('fd'))+' EGP'}
+function serv(){document.getElementById('so').textContent='Service Fees = '+f(val('sf'))+' EGP'}
+function addEmp(){if(!val('en'))return say('Enter a name');emps.push({n:val('en'),role:val('er'),age:+val('ea'),sal:+val('es'),dep:val('ed'),x:val('ex')});say('Employee added');render()}
+function pay(){const id=+val('pi'),s=sh(val('ps'));if(!id||pays.some(p=>p.id==id))return say('Enter a new payment ID');pays.push({id,ship:s.id,amount:fees(s),date:val('pd'),status:'Unpaid'});say('Payment created successfully.');render()}
+function markPaid(i){pays[i].status='Paid';render()}
+function receipt(i){const p=pays[i];document.getElementById('rc').textContent=`--- Payment Receipt ---\nPayment ID: ${p.id}\nShip ID: ${p.ship}\nAmount: ${f(p.amount)} EGP\nDate: ${p.date}\nStatus: ${p.status}`}
+render();
+</script></body></html>
